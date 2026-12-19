@@ -1,8 +1,8 @@
 # Trendline breaks on price and on RSI
 
-**Status (2026-12-19): rules fixed in this commit, before the first run on real candles.** The
-detector, its tests and the event-study script exist; the script has only been run on synthetic
-random-walk candles. Run it on the research PC, never on the live host.
+**Status (2026-12-19): step 1 run, no variant passed, stopped.** Nothing was built into the bot. The rules below were
+committed (`6c6f376`) before the first run on real candles and were not changed after it.
+Result: [below](#result-2026-12-19).
 
 ## Where the idea comes from
 
@@ -57,11 +57,47 @@ Checked 2026-12-19. Nothing here is peer-reviewed evidence for sloped lines; the
 6. Both homes are tested: 12h for a voter in the scalper, 4h for a trigger in the breakout
    satellite.
 
+## Result (2026-12-19)
+
+Code at `6c6f376`. Six-year set `data/candles_deep_2026-08-10`, 37 symbols; files read `28883b01fcdb`
+(12h) and `5b742c30ec09` (4h). Return 6 bars after the break, against other coins with the same
+recent move. A round trip costs about 0.55% on average.
+
+| Timeframe | Variant | Events (matched) | Excess before costs | Excess after costs (95% CI) | Before / after 2024-05 |
+|---|---|---|---|---|---|
+| 12h | P price line | 1,467 (1,041) | +0.24% | −0.31% (−0.65% to +0.05%) | −0.06% / −0.37% |
+| 12h | R RSI line | 1,713 (1,344) | +0.10% | −0.46% (−0.81% to −0.11%) | −0.44% / −0.46% |
+| 12h | P+R | 690 (492) | +0.05% | −0.50% (−0.98% to +0.02%) | −0.05% / −0.61% |
+| 12h | H flat control | 748 (388) | −0.02% | −0.58% (−1.26% to +0.09%) | +0.02% / −0.69% |
+| 4h | P price line | 4,467 (3,194) | +0.06% | −0.49% (−0.62% to −0.38%) | −0.48% / −0.50% |
+| 4h | R RSI line | 5,108 (3,832) | +0.07% | −0.48% (−0.62% to −0.34%) | −0.16% / −0.57% |
+| 4h | P+R | 1,940 (1,330) | +0.14% | −0.41% (−0.61% to −0.20%) | −0.39% / −0.41% |
+| 4h | H flat control | 2,369 (1,320) | +0.15% | −0.40% (−0.62% to −0.19%) | −0.59% / −0.36% |
+
+- **Edge gate: failed everywhere.** No variant earns its costs back on either timeframe. On 4h the
+  numbers look like the random-walk placebo: the excess after costs is the cost.
+- **Slope gate: failed.** The sloped line against the flat break: 12h +0.27% (p 0.24), 4h −0.09%
+  (p 0.79). The same answer as the practitioner backtest above.
+- **The post's claim: not supported.** A price break with an RSI break first, against one without:
+  12h −0.36% (p 0.85), 4h +0.13% (p 0.16).
+- **The live set agrees** (`data/candles`): after costs 12h P −0.52%, R −0.57%,
+  P+R −0.98%; 4h P −0.52%, R −0.50%, P+R −0.42%.
+- Not a hypothesis, reported only: after an uptrend line breaks downward on 12h, the coin did 0.29%
+  worse than matched coins over the next 6 bars (0.23% on the live set). The interval includes
+  zero. It is too small to act on and would be a new trial as an exit vote.
+- Left out of the test because fewer than 3 coins matched: 29% of the 12h price events and 28% of
+  the 4h ones.
+
+**Decision: stop.** No voter and no satellite trigger. `src/utils/trendlines.js`, its test and
+`runTrendlineEventStudy.mjs` stay so the result can be rerun. More touches, wider pivots or a
+retest entry are new trials and need their own pre-registration; the outside evidence gives no
+reason to expect a different answer.
+
 ## What we have today
 
 - `supportResistance.js` finds swing pivots, but only as horizontal zones.
 - `donchian.js` trades a break of the rolling high, which is a flat line.
-- `src/utils/trendlines.js` (new) fits the sloped line. No strategy uses it yet.
+- `src/utils/trendlines.js` (new) fits the sloped line. No strategy uses it.
 
 ## The trap to avoid: pivots are confirmed late
 
@@ -97,7 +133,7 @@ when price fell beforehand. The cross-coin control showed no bias on four synthe
 **Test.** Mean of (event return − costs − control return), with a bootstrap that resamples whole
 calendar weeks (5,000 draws, fixed seed).
 
-**Trials:** 3 variants × 2 timeframes = 6, added to the count in `docs/MEASUREMENTS.md`.
+**Trials:** 3 variants × 2 timeframes = 6, recorded with the result in `docs/MEASUREMENTS.md`.
 
 ## Steps
 
