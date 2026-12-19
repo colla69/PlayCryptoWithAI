@@ -19,7 +19,7 @@ proven. All numbers: **[MEASUREMENTS.md](docs/MEASUREMENTS.md)**.
 📖 **[Backtester fix status](docs/plans/2026-09-backtester-fix-status.md)** — time-alignment fix: measured results and what is left to ship  
 📖 **[One-engine rebuild](docs/plans/2026-10-single-engine-rebuild.md)** — handoff: reconcile the backtester against live, then share one decision core  
 📖 **[Other assets and the scalper/sleeve split](docs/plans/2026-11-multi-asset-trend.md)** — results: scalper and sleeve measured apart, the scalper's stop rule, the sleeve buy-back checks, other assets stopped at fees  
-📖 **[Trendline breaks](docs/plans/2026-12-trendline-breaks.md)** — plan: pre-registered test of diagonal trendline breaks on price and RSI
+📖 **[Trendline breaks](docs/plans/2026-12-trendline-breaks.md)** — plan: pre-registered event study of diagonal trendline breaks on price and RSI, 12h and 4h
 📖 **[External bots review](docs/EXTERNAL_BOTS_REVIEW.md)** — NostalgiaForInfinity, Freqtrade, NautilusTrader and others: what is worth taking
 
 ---
