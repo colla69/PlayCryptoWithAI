@@ -30,3 +30,7 @@ resume
 # kept ignored so hosts that ran the soak stay clean until the dirs are deleted
 data-soak/
 logs-soak/
+
+# Stocks research data (Alpaca downloads) — re-downloadable:
+#   node src/scripts/downloadStockMornings.mjs --days 62
+stocks-data/
