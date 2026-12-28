@@ -47,10 +47,14 @@ export default {
     tickersUrl: 'https://www.sec.gov/files/company_tickers.json',
     submissionsUrl: 'https://data.sec.gov/submissions/{file}',
     clientName: 'quote-check/0.1',
-    // Well under the SEC's limit of 10 a second: one record per company, about 5,000
-    // companies, takes about a quarter of an hour.
-    requestsPerSecond: 6,
-    parallel: 4,
+    // The SEC allows 10 a second and answers a reader above that with a ten-minute block.
+    // 8 keeps a little room: the pace is kept on our side of the network, and requests can
+    // arrive closer together than they left. One record per company, about 5,000 companies,
+    // takes about 10 minutes.
+    requestsPerSecond: 8,
+    // Requests in flight at once. An answer takes up to a second, so fewer than the pace
+    // would hold the download below it.
+    parallel: 8,
     // A request that failed on the network, with 429 or with 5xx is asked again this many
     // times, waiting retryMs longer each time.
     maxRetries: 4,
@@ -175,5 +179,80 @@ export default {
     // side: minute bars hold no bid/ask, so the true figure is unknown until the recorder has
     // measured spreads. IB's fee alone is about 0.07–0.35% per side on a $100–500 position.
     costPctPerSide: [0, 0.25, 0.5],
+  },
+
+  // Share counts and normal daily trading (downloadStockFloat.mjs, floatData.js) — what the
+  // "few shares, many times the normal volume" filter needs. Shares OUTSTANDING from SEC
+  // filings stand in for the float, which has no free source with a history.
+  float: {
+    conceptUrl: 'https://data.sec.gov/api/xbrl/companyconcept/CIK{cik}/{taxonomy}/{concept}.json',
+    // Asked in this order; the count with the latest period wins. The cover page is the newer
+    // one where a company tags it; companies with several share classes often do not, and the
+    // balance sheet is the only count. `splitsAfter`: floatData.sharesAsOf.
+    concepts: [
+      { taxonomy: 'dei', concept: 'EntityCommonStockSharesOutstanding', splitsAfter: 'end' },
+      { taxonomy: 'us-gaap', concept: 'CommonStockSharesOutstanding', splitsAfter: 'filed' },
+    ],
+    // The next concept is asked for only when the one before has no count this recent before
+    // the last stored morning: a company that reports every quarter costs the SEC one request,
+    // not two. 120 days = one quarter plus the time a quarterly report takes to arrive.
+    currentWithinDays: 120,
+    // The download saves what it has after this many companies, so a stopped run asks
+    // nobody twice.
+    saveEvery: 100,
+    // A count older than this is not used. A company that reports once a year (form 20-F,
+    // due four months after the year ends) is up to 16 months behind just before its next one.
+    maxAgeDays: 550,
+    // Splits are downloaded from this long before the first stored morning, so that a count
+    // of the oldest age allowed can still be carried through every split since.
+    splitLookbackDays: 600,
+    // Daily bars from this long before the first stored morning: enough market days for
+    // `normalDays` before it.
+    dailyLookbackDays: 45,
+    // A normal day = the average of the last 20 market days (about a month), and at least
+    // five of them since the stock's first stored bar.
+    normalDays: 20,
+    minNormalDays: 5,
+  },
+
+  // The push measurement (runStockPushStudy.mjs): what a listed stock did after it closed a
+  // minute bar at a new high of the day, split by share count and by how unusual the day's
+  // trading is. A measuring stick, not a rule — every number below was fixed on 2026-12-28
+  // before the first run with share counts and is not tuned on the result.
+  push: {
+    // Listing filter (name from study.filters) and the New-York window pushes are taken from.
+    filter: 'gap>=10% vol>=50k $1-20',
+    from: '07:00',
+    to: '11:00',
+    // A push starts with the first new-high close after this many minutes without one.
+    quietMinutes: 30,
+    // Bought at the open of the next minute bar; no bar within this many minutes = too thin.
+    maxEntryGapMinutes: 2,
+    // Return after these many minutes, measured from the entry.
+    marks: [5, 15, 30, 60],
+    // Best and worst price within this many minutes.
+    bestWorstMinutes: 30,
+    // "It ran": the price reached +runPct % within runMinutes.
+    runPct: 20,
+    runMinutes: 120,
+    // One generic trade to score every push the same way: stop, target, and a sale at the
+    // market after bracketMinutes. R = the stop distance. Costs are not taken off: at 0.25%
+    // per side they are 0.125 R, at 0.5% per side 0.25 R.
+    stopPct: 4,
+    targetPct: 8,
+    bracketMinutes: 60,
+    // Mornings from this day on are the check set: looked at once, for what was written
+    // down after the earlier mornings.
+    checkFrom: '2026-11-25',
+    // Buckets. Ross Cameron's own filter is the last one: few shares AND a day many times busier than normal.
+    sharesEdges: [5e6, 20e6, 100e6],
+    sharesNames: ['under 5M shares', '5-20M', '20-100M', 'over 100M'],
+    // Dollars traded today up to the push ÷ dollars of a normal whole day.
+    relVolEdges: [1, 5, 25],
+    relVolNames: ['under 1x normal day', '1-5x', '5-25x', 'over 25x'],
+    // Shares traded today up to the push ÷ shares outstanding.
+    rotationEdges: [0.05, 0.25, 1],
+    rotationNames: ['under 5% of all shares', '5-25%', '25-100%', 'over 100%'],
+    primary: { maxShares: 20e6, minRelVol: 5 },
   },
 };

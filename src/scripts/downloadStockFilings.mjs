@@ -22,6 +22,7 @@ import { stocksDataDir, listMornings, readJson } from '../stocks/morningStore.js
 import { SOURCES, writeNewsDay, hasCompleteNewsDay, utcDay } from '../stocks/newsStore.js';
 import { securityKind } from '../stocks/scanDelayStudy.js';
 import { symbolsByCik, filingsInBlock, olderPages } from '../stocks/secFilings.js';
+import { createSecClient } from '../stocks/secClient.js';
 import { addDays } from '../stocks/sessionTimes.js';
 
 const args = process.argv.slice(2);
@@ -30,12 +31,9 @@ const arg = (name) => {
   return i >= 0 ? args[i + 1] : undefined;
 };
 const force = args.includes('--force');
-const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-const { tickersUrl, submissionsUrl, clientName, requestsPerSecond, parallel, maxRetries, retryMs, kinds } = config.sec;
-const contact = process.env.SEC_CONTACT_EMAIL;
-if (!contact) throw new Error('SEC_CONTACT_EMAIL is not set in .env: the SEC asks automated readers to name a contact');
-const headers = { 'User-Agent': `${clientName} ${contact}`, Accept: 'application/json' };
+const { tickersUrl, submissionsUrl, parallel, kinds } = config.sec;
+const { getJson, stats } = createSecClient();
 
 const source = SOURCES.filings;
 const dir = stocksDataDir();
@@ -57,36 +55,6 @@ if (!force && days.every((day) => hasCompleteNewsDay(dir, day, source))) {
 const fromMs = Date.parse(`${from}T00:00:00Z`);
 // Nothing after the start of the run: a company asked late would otherwise hold more than one asked early.
 const toMs = Math.min(startedAt, Date.parse(`${addDays(to, 1)}T00:00:00Z`));
-
-// One request leaves every 1/requestsPerSecond seconds, whichever worker sends it.
-const gapMs = 1000 / requestsPerSecond;
-let nextAt = 0;
-let requests = 0;
-async function getJson(url) {
-  for (let attempt = 0; ; attempt++) {
-    const at = Math.max(Date.now(), nextAt);
-    nextAt = at + gapMs;
-    await sleep(at - Date.now());
-    requests++;
-    let res;
-    try {
-      res = await fetch(url, { headers });
-    } catch (err) {
-      if (attempt >= maxRetries) throw new Error(`${url}: ${err.message} — stopped after ${attempt + 1} tries`);
-      await sleep(retryMs * (attempt + 1));
-      continue;
-    }
-    if (res.status === 404) return null;
-    if (res.status === 403) throw new Error(`${url}: HTTP 403 — the SEC refused the request, stopped`);
-    if (res.status === 429 || res.status >= 500) {
-      if (attempt >= maxRetries) throw new Error(`${url}: HTTP ${res.status} — stopped after ${attempt + 1} tries`);
-      await sleep(retryMs * (attempt + 1));
-      continue;
-    }
-    if (!res.ok) throw new Error(`${url}: HTTP ${res.status} — stopped`);
-    return res.json();
-  }
-}
 
 const assets = readJson(dir, 'assets.json').assets;
 const followed = assets.filter((asset) => kinds.includes(securityKind(asset.name))).map((asset) => asset.symbol);
@@ -136,6 +104,6 @@ for (const [day, items] of byDay) {
 const forms = new Map();
 for (const item of byId.values()) forms.set(item.form, (forms.get(item.form) ?? 0) + 1);
 const top = [...forms.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8).map(([form, n]) => `${form} ${n}`).join(', ');
-console.log(`Done: ${byId.size} filings in ${days.length} days, ${requests} requests, ${Math.round((Date.now() - startedAt) / 1000)} s. `
+console.log(`Done: ${byId.size} filings in ${days.length} days, ${stats.requests} requests, ${Math.round((Date.now() - startedAt) / 1000)} s. `
   + `${noRecord} companies without a record, ${pagesRead} older pages read.`);
 console.log(`Most frequent forms: ${top}`);
