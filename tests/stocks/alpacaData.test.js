@@ -10,7 +10,7 @@ const KEY = 'test-key-id-123';
 const SECRET = 'test-secret-456';
 const settings = {
   dataUrl: 'https://data.test', tradingUrl: 'https://trading.test',
-  historyFeed: 'sip', symbolsPerRequest: 2, pageLimit: 10000, maxRetries: 2,
+  historyFeed: 'sip', symbolsPerRequest: 2, pageLimit: 10000, newsPageLimit: 50, maxRetries: 2,
 };
 
 const reply = (status, body, headers = {}) => ({
@@ -157,4 +157,20 @@ test('corporate actions are merged across pages by kind', async () => {
   const actions = await client.getCorporateActions({ types: ['reverse_split', 'forward_split'], start: '2026-12-21', end: '2026-12-24' });
   assert.deepEqual(actions, { reverse_splits: [{ symbol: 'A' }, { symbol: 'B' }], forward_splits: [{ symbol: 'C' }] });
   assert.equal(calls[0].url.searchParams.get('types'), 'reverse_split,forward_split');
+});
+
+test('news follows every page, oldest first, headlines only', async () => {
+  const { client, calls } = setup((url) => (url.searchParams.get('page_token')
+    ? reply(200, { news: [{ id: 3 }], next_page_token: null })
+    : reply(200, { news: [{ id: 1 }, { id: 2 }], next_page_token: 'n' })));
+  const news = await client.getNews({ start: Date.UTC(2026, 11, 22), end: '2026-12-22T23:59:59Z' });
+  assert.deepEqual(news.map((item) => item.id), [1, 2, 3]);
+  const params = calls[0].url.searchParams;
+  assert.equal(calls[0].url.pathname, '/v1beta1/news');
+  assert.equal(params.get('start'), '2026-12-22T00:00:00.000Z');
+  assert.equal(params.get('sort'), 'asc');
+  assert.equal(params.get('limit'), '50');
+  assert.equal(params.get('include_content'), 'false');
+  assert.equal(params.has('symbols'), false); // no filter = every headline
+  assert.equal(calls[1].url.searchParams.get('page_token'), 'n');
 });

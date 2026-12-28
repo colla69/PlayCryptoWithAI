@@ -31,7 +31,7 @@ export function compactBar(bar) {
 
 export const morningPath = (dir, date) => path.join(dir, 'mornings', `${date}.json.gz`);
 
-function writeAtomic(file, buffer) {
+export function writeAtomic(file, buffer) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
   const tmp = `${file}.tmp-${process.pid}`;
   fs.writeFileSync(tmp, buffer);

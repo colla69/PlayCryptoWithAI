@@ -1,8 +1,8 @@
 /**
  * Alpaca market data — the only module that calls Alpaca.
  *
- * Read-only by construction: bars, the symbol list, the trading calendar and corporate
- * actions. There is no order call here and none may be added to this file; a trader, if one
+ * Read-only by construction: bars, the symbol list, the trading calendar, corporate actions
+ * and news headlines. There is no order call here and none may be added to this file; a trader, if one
  * is ever built, is a separate module with its own review.
  *
  * Keys come from the environment (APCA_API_KEY_ID / APCA_API_SECRET_KEY) and travel in
@@ -172,5 +172,29 @@ export function createAlpacaData({
     return actions;
   }
 
-  return { getBars, getAssets, getCalendar, getCorporateActions, stats };
+  /**
+   * Headlines created from `start` to `end`, oldest first, every page. Without `symbols` it
+   * returns every headline, tagged or not.
+   *
+   * @param {object} q
+   * @param {string|number} q.start ISO string or UTC ms
+   * @param {string|number} q.end
+   * @param {string[]} [q.symbols] only headlines tagged with one of these
+   * @returns {Promise<object[]>} raw API items: { id, created_at, updated_at, headline, symbols, source, author, url, ... }
+   */
+  async function getNews({ start, end, symbols }) {
+    const news = [];
+    let pageToken;
+    do {
+      const body = await request(settings.dataUrl, '/v1beta1/news', {
+        start: toIso(start), end: toIso(end), symbols: symbols?.length ? symbols.join(',') : undefined,
+        sort: 'asc', limit: settings.newsPageLimit, include_content: false, page_token: pageToken,
+      });
+      news.push(...(body.news ?? []));
+      pageToken = body.next_page_token;
+    } while (pageToken);
+    return news;
+  }
+
+  return { getBars, getAssets, getCalendar, getCorporateActions, getNews, stats };
 }
