@@ -148,4 +148,32 @@ export default {
     // A single-exchange price older than this is not a live price.
     iexFreshMinutes: 5,
   },
+
+  // The first trading rule under test (runStockRuleReplay.mjs): a stock the gap scan lists is
+  // bought when it breaks out of its first pullback. One setting, fixed before the first run
+  // and not tuned on the result — it asks "is there anything here at all", nothing finer.
+  rule: {
+    // Listing filters replayed side by side (names from study.filters).
+    filters: ['gap>=10% vol>=50k $1-20', 'gap>=20% vol>=100k $1-20'],
+    // New-York clock: stocks are listed and bought inside this window only.
+    from: '07:00',
+    to: '11:00',
+    // A pullback is a run of minute bars that do not break the high of the bar before them;
+    // longer than this and the first pullback counts as failed.
+    maxPullbackBars: 5,
+    // Buy one tick above the last pullback bar's high, stop one tick under the pullback's low.
+    tick: 0.01,
+    // Distance from entry to stop in % of the entry price. Under the floor the costs eat the
+    // trade, over the cap the stop is not a tight one.
+    minRiskPct: 1.5,
+    maxRiskPct: 8,
+    // Target = this many times the risk.
+    rewardRisk: 2,
+    // Sold at the market after this long when neither stop nor target was reached.
+    maxHoldMinutes: 30,
+    // Cost per side in % of the price (fee + half the spread + slippage), replayed side by
+    // side: minute bars hold no bid/ask, so the true figure is unknown until the recorder has
+    // measured spreads. IB's fee alone is about 0.07–0.35% per side on a $100–500 position.
+    costPctPerSide: [0, 0.25, 0.5],
+  },
 };

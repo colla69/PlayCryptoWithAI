@@ -36,19 +36,22 @@ export function* symbolStates(entry, sessionStartMs) {
   const prev = effectivePrevClose(entry);
   if (prev === null) return;
   let volume = 0;
-  for (const series of [entry.pre, entry.day]) {
-    for (const bar of series ?? []) {
-      const openMs = bar[BAR.T] * 1000;
-      if (openMs < sessionStartMs) continue;
-      volume += bar[BAR.V];
-      yield {
-        time: openMs + BAR_MS,
-        price: bar[BAR.C],
-        volume,
-        gapPct: (bar[BAR.C] / prev - 1) * 100,
-      };
-    }
+  for (const bar of sessionBars(entry, sessionStartMs)) {
+    volume += bar[BAR.V];
+    yield {
+      time: bar[BAR.T] * 1000 + BAR_MS,
+      price: bar[BAR.C],
+      volume,
+      gapPct: (bar[BAR.C] / prev - 1) * 100,
+    };
   }
+}
+
+/** Today's minute bars from `sessionStartMs` on, pre-market first: the bars symbolStates() walks, in its order. */
+export function sessionBars(entry, sessionStartMs) {
+  return [entry.pre, entry.day].flatMap(
+    (series) => (series ?? []).filter((bar) => bar[BAR.T] * 1000 >= sessionStartMs),
+  );
 }
 
 /** One stock as the scan sees it at `asOfMs`, or null if it has not traded yet today. */
