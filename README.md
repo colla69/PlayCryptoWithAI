@@ -89,7 +89,7 @@ Live at `http://localhost:3001` — four tabs:
 | `WEBHOOK_TOKEN` | — | Required to run the external-signal webhook (off by default). Requests must send it as `x-webhook-token`; without the env var the server refuses to start |
 | `APCA_API_KEY_ID` / `APCA_API_SECRET_KEY` | — | Stocks research only (branch `feat/stocks`): Alpaca **paper** keys, used for read-only market data by the `src/stocks/` scripts. The crypto bot never reads them; no order is placed with them |
 | `SEC_CONTACT_EMAIL` | — | Stocks research only: the contact address `downloadStockFilings.mjs` names in its User-Agent, as the SEC asks of automated readers of EDGAR. Sent to the SEC only; without it the script refuses to run |
-| `STOCKS_DATA_DIR` | `<checkout>/stocks-data` | Where the stocks scripts keep downloaded mornings and saved scans. Outside `data/` on purpose — the live container mounts that folder |
+| `STOCKS_DATA_DIR` | `<checkout>/stocks-data` | Where the stocks scripts keep downloaded mornings, saved scans and the live recordings (`live/<New-York day>/`, written once a minute by `src/scripts/recordStockLive.mjs` from 04:00 to 11:30 New York: movers page, press releases, live prices — no key needed). Outside `data/` on purpose — the live container mounts that folder |
 
 Every variable is listed with a comment in `.env.example` (local) and `.env.live.example` (server).
 

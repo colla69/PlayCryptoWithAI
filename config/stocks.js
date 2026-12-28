@@ -61,6 +61,56 @@ export default {
     kinds: ['common'],
   },
 
+  // The live recorder (recordStockLive.mjs): once a minute it stores what a live bot could have
+  // seen — the movers page, new press releases and a live price for a short list of names — so
+  // that a rule can later be replayed on exactly that view. None of these sources keeps a
+  // history: a morning that was not recorded cannot be recovered. No key and no login. The
+  // client names itself plainly; a source that refuses (HTTP 403) is left alone for the rest
+  // of the run, as with the press archive above.
+  record: {
+    // New-York clock: from the start of the pre-market until two hours after the open, the
+    // hours the fast style trades. Every weekday is recorded, market holidays included — a
+    // holiday costs a few megabytes and no stored morning will ever ask for it.
+    from: '04:00',
+    to: '11:30',
+    cycleMs: 60_000,
+    // A start this long before `from` waits for it; an earlier start ends at once and leaves
+    // the day to the next scheduled start.
+    waitBeforeMs: 35 * 60_000,
+    clientName: 'quote-check/0.1',
+    timeoutMs: 25_000,
+    // HTTP 429 (too many requests): the source is left alone this long.
+    backoffMs: 10 * 60_000,
+    // The names: ChartExchange's screener, whole market, the top 100 by % change. {session}
+    // is 'pre' before the open and 'reg' after it. Names ~2 minutes old (measured 2026-12-28);
+    // its prices are not reliable, hence the price check below.
+    screenerUrl: 'https://chartexchange.com/screener/?equity_type_name=ad,cs'
+      + '&display_group=BATS,NASDAQ,NYSE,NYSEAMERICAN&currency=USD&sort={session}_change_pct,desc&per_page=100'
+      + '&view_cols=display,reg_date,reg_price,reg_change_pct,reg_volume,pre_date,pre_price,pre_change_pct,pre_volume,shares_float,market_cap',
+    // Press releases as they come out: the newest 100, about three hours.
+    pressFeedUrl: 'https://www.stocktitan.net/rss',
+    // The short list that gets a price check each minute: the first `movers` names of the
+    // screener priced at `minPrice` dollars or more, then the `pressNames` newest names with a
+    // press release in the last `pressMinutes`.
+    quotes: { movers: 40, minPrice: 1, pressNames: 20, pressMinutes: 30 },
+    // Three price sources side by side, so they can be graded against the stored bars before
+    // one is trusted. CNBC and Tradernet take many symbols in a request; Yahoo takes one, so
+    // only the first `symbols` of the short list are asked, `pauseMs` apart, and the last
+    // `keepBars` minute bars of each answer are kept.
+    cnbc: {
+      url: 'https://quote.cnbc.com/quote-html-webservice/restQuote/symbolType/symbol?symbols={symbols}'
+        + '&requestMethod=itv&noform=1&partnerId=2&fund=1&exthrs=1&output=json',
+      symbolsPerRequest: 25,
+    },
+    tradernet: { url: 'https://tradernet.com/securities/export?tickers={tickers}' },
+    yahoo: {
+      url: 'https://query1.finance.yahoo.com/v8/finance/chart/{symbol}?interval=1m&range=1d&includePrePost=true',
+      symbols: 15,
+      pauseMs: 1000,
+      keepBars: 5,
+    },
+  },
+
   // US session in exchange time. The calendar endpoint overrides `close` on half days.
   session: {
     timeZone: 'America/New_York',
