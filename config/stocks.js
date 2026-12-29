@@ -255,4 +255,44 @@ export default {
     rotationNames: ['under 5% of all shares', '5-25%', '25-100%', 'over 100%'],
     primary: { maxShares: 20e6, minRelVol: 5 },
   },
+
+  // The news measurement (runStockNewsStudy.mjs): what a stock did after a press release came
+  // out in the pre-market, split by a grade Claude gave the headline without seeing a price.
+  // Every number below was fixed on 2026-12-28 before the first run and is not tuned on the result.
+  news: {
+    // Press releases stamped in this New-York window. It ends half an hour before the open:
+    // after the open the stored bars exist only for stocks that had gapped, so every score
+    // stops at the open, and a later release would have next to nothing to be scored on.
+    from: '04:00',
+    to: '09:00',
+    // The price paid, in dollars — the band of the gap scan's list.
+    minPrice: 1,
+    maxPrice: 20,
+    // Bought at the open of the first minute bar that starts this long after the release's
+    // time stamp. The stamp is to the minute and the recorder reads once a minute, so a bot
+    // is one to two minutes behind the release.
+    reactMinutes: 2,
+    // No bar within this many minutes after that = too thin to buy.
+    maxEntryGapMinutes: 5,
+    // Scored like a push (the same generic trade), so the two studies read against each other.
+    marks: [5, 15, 30, 60],
+    bestWorstMinutes: 30,
+    runPct: 20,
+    runMinutes: 60,
+    stopPct: 4,
+    targetPct: 8,
+    bracketMinutes: 60,
+    // Mornings from this day on are the check set (see push.checkFrom).
+    checkFrom: '2026-11-25',
+    // How far the price paid is from the last close, in %.
+    movedEdges: [0, 10],
+    movedNames: ['below the last close', 'up 0-10%', 'up 10% or more'],
+    // When the release was bought, in minutes before the open.
+    toOpenEdges: [90, 150],
+    toOpenNames: ['08:00-09:30', '07:00-08:00', '04:00-07:00'],
+    // Headlines per file handed to a grader: small enough to be read with care in one go.
+    gradeBatch: 300,
+    // The grade under test: a release graded at least this is bought, the rest are not.
+    primary: { minGrade: 2 },
+  },
 };

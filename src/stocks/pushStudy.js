@@ -36,9 +36,10 @@ function stateAt(states, timeMs) {
  * What the price did after an entry at the open of bars[first].
  * A minute bar does not say in which order its prices were met, so the generic trade is read
  * the cautious way: stop and target in one bar count as the stop, and a bar that opens
- * beyond the stop is sold at that open (worse than -1 R).
+ * beyond the stop is sold at that open (worse than -1 R). When the bars end before a mark or
+ * before the trade is over, the last price seen stands in.
  */
-function scoreEntry(bars, first, settings) {
+export function scoreEntry(bars, first, settings) {
   const { marks, bestWorstMinutes, runMinutes, stopPct, targetPct, bracketMinutes } = settings;
   const entry = bars[first][BAR.O];
   const entryAt = bars[first][BAR.T] * 1000;

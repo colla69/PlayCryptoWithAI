@@ -18,7 +18,8 @@ import config from '../../config/stocks.js';
 import { stocksDataDir, listMornings, readMorning, readJson } from '../stocks/morningStore.js';
 import { securityKind } from '../stocks/scanDelayStudy.js';
 import { zonedTimeToUtc } from '../stocks/sessionTimes.js';
-import { pushEvents, summarize } from '../stocks/pushStudy.js';
+import { pushEvents } from '../stocks/pushStudy.js';
+import { reportHeader, reportLine } from '../stocks/studyReport.js';
 import { isDepositary, splitFactors, sharesAsOf, normalDailyDollars, bucketOf } from '../stocks/floatData.js';
 
 const args = process.argv.slice(2);
@@ -88,30 +89,14 @@ for (const date of dates) {
   }
 }
 
-const pct = (value) => `${value >= 0 ? '+' : ''}${(value * 100).toFixed(1)}%`;
-const signed = (value) => `${value >= 0 ? '+' : ''}${value.toFixed(2)}`;
-const mid = settings.marks[1];
-const header = `${''.padEnd(30)}${'n'.padStart(6)}  ${`mean after ${settings.marks.join('/')} min`.padEnd(28)}`
-  + `${`median ${mid}m`.padStart(11)}${`up ${mid}m`.padStart(8)}${`best/worst ${settings.bestWorstMinutes}m`.padStart(17)}`
-  + `${'R'.padStart(7)}${'R by morning (t)'.padStart(19)}${'mornings>0'.padStart(12)}${`ran ${settings.runPct}%+`.padStart(10)}`;
-
+const header = reportHeader(settings);
 const rows = [];
 const out = [];
 const say = (text = '') => out.push(text);
 function line(label, list) {
-  const s = summarize(list, settings);
-  rows.push({ label, ...s });
-  if (!s.n) return `${label.padEnd(30)}${'0'.padStart(6)}`;
-  return label.padEnd(30)
-    + String(s.n).padStart(6)
-    + `  ${settings.marks.map((mark) => pct(s.mean[mark])).join(' ').padEnd(28)}`
-    + pct(s.median[mid]).padStart(11)
-    + `${(s.up[mid] * 100).toFixed(0)}%`.padStart(8)
-    + `${pct(s.best)}/${pct(s.worst)}`.padStart(17)
-    + signed(s.bracketR).padStart(7)
-    + `${signed(s.dayMeanR)} (${s.dayT === null ? '–' : s.dayT.toFixed(1)})`.padStart(19)
-    + `${s.daysUp} of ${s.days}`.padStart(12)
-    + `${(s.ran * 100).toFixed(0)}%`.padStart(10);
+  const { text, row } = reportLine(label, list, settings);
+  rows.push(row);
+  return text;
 }
 function split(title, keyOf, names) {
   say();
